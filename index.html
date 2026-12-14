@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>OVERDRIVE — Rooftop Rush</title>
+    <meta name="theme-color" content="#110d1f" />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas
+        id="arena"
+        aria-label="Rooftop battle. WASD to move, J to slash, K to launch, L to fire, I to dive and Space to dash. Escape for controls."
+      ></canvas>
+      <div id="hud">
+        <div class="vitals">
+          <div class="plate"></div>
+          <div id="portrait"><div></div></div>
+          <div class="name">KAI</div>
+          <div class="health"><b id="hp">100</b> / 100</div>
+          <div class="meter">
+            <div id="lost"></div>
+            <div id="life"></div>
+          </div>
+          <button id="special" title="Overdrive (R)">
+            <svg viewBox="0 0 24 30"><path d="M12 0H24L13 12H21L1 30L8 16H1Z" /></svg>
+            <div class="flow"><div id="charge"></div></div>
+            <b id="pct">0%</b><kbd>R</kbd>
+          </button>
+        </div>
+        <div class="right">
+          <div id="wave">WAVE <b id="round">01</b><span>/ 05</span></div>
+          <button class="square" id="sound" title="Mute (M)" aria-label="Mute">
+            <svg viewBox="0 0 32 32">
+              <path d="M3 11H9L17 4V28L9 21H3Z" />
+              <g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
+                <path class="on" d="M21 11Q26 16 21 21M25 7Q34 16 25 25" />
+                <path class="off" d="M21 12L29 20M29 12L21 20" />
+              </g>
+            </svg>
+          </button>
+          <button class="square" id="pause" title="Pause (Esc)" aria-label="Pause">
+            <svg viewBox="0 0 32 32"><path d="M7 5H14V27H7ZM19 5H26V27H19Z" /></svg>
+          </button>
+        </div>
+        <div class="lefthelp desktop">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</div>
+          <div><kbd>SHIFT</kbd> JUMP</div>
+        </div>
+        <div id="pins"></div>
+        <button id="guide" class="desktop">
+          <svg viewBox="0 0 36 24">
+            <rect x="1" y="1" width="34" height="22" rx="3" fill="none" stroke="white" stroke-width="2.5" />
+            <path stroke="white" stroke-width="3" stroke-dasharray="3 3" d="M5 7H32M5 12H32M11 17H26" />
+            <path stroke="white" stroke-width="3" d="M11 17H26" /></svg
+          >CONTROLS
+        </button>
+        <button id="jump">Jump</button>
+        <div id="stick"><div></div></div>
+      </div>
+      <div id="overlay" hidden>
+        <section>
+          <h1 id="title">PAUSED</h1>
+          <p id="stats"></p>
+          <div id="moves">
+            <div><kbd>WASD</kbd> Move <kbd>SHIFT</kbd> Jump <kbd>TAB</kbd> Target</div>
+            <div><kbd>SPACE</kbd> Dash through an attack for a perfect dodge</div>
+            <div><kbd>J</kbd> Hold for a four-hit rush. Chase airborne targets</div>
+            <div><kbd>K</kbd> Launch nearby enemies and follow them up</div>
+            <div><kbd>L</kbd> Fire a volley while you move or attack</div>
+            <div><kbd>I</kbd> Dive and slam enemies into the roof</div>
+            <div><kbd>R</kbd> Unleash Overdrive at 100% and recover health</div>
+          </div>
+          <p id="tip">Link another ability after the fourth slash to skip recovery.</p>
+          <div class="actions">
+            <button id="resume">RESUME</button><button id="restart">RESTART</button>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
