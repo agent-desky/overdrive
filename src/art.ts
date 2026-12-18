@@ -7,7 +7,7 @@ const image = async (file: string) => {
   return img
 }
 export const loadArt = () =>
-  Promise.all(['roof.jpg', 'hero.png', 'motion.png', 'foes.png', 'tengu.png'].map(image))
+  Promise.all(['roof.jpg', 'hero.png', 'motion.png', 'foes.png', 'tengu.png', 'neon.jpg'].map(image))
 type Frame = [number, number, number, number, number, number, number, number]
 // Atlas, rectangle, pivot at the pelvis projection, and scale in world units.
 const frames: Frame[] = [

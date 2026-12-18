@@ -1,4 +1,8 @@
 import './style.css'
+import './menu.css'
+import './ink.css'
+import { InkFight, paint, type Move } from './ink'
+import { drawInk } from './inkArt'
 import { Controller } from './gamepad'
 import { Fight, cooldown, type Skill } from './fight'
 import { Renderer, loadArt } from './art'
@@ -31,37 +35,100 @@ let game = new Fight(),
   paused = false,
   finished = false
 game.sound = audio.play
+let mode: 'menu' | 'classic' | 'inkstorm' = 'menu'
+let ink = new InkFight()
+let pen: number | undefined
+let loaded = false
+const choices = Array.from(document.querySelectorAll<HTMLAnchorElement>('.choices a'))
+const classicTip = el('tip').textContent
+const classicLabel = canvas.getAttribute('aria-label')!
+const indicators = Array.from(document.querySelectorAll<HTMLElement>('[data-skill]'))
+for (const indicator of indicators)
+  indicator.style.setProperty('--tone', paint[indicator.dataset.skill as Move])
+function route() {
+  mode = location.hash === '#classic' ? 'classic' : location.hash === '#inkstorm' ? 'inkstorm' : 'menu'
+  const touch = mode === 'inkstorm'
+  el('menu').hidden = mode !== 'menu'
+  el('stage').hidden = mode === 'menu' || !loaded
+  el('loading').hidden = mode === 'menu' || loaded
+  el('stage').classList.toggle('touch', touch)
+  el('inkHud').hidden = !touch
+  document.title = touch
+    ? 'OVERDRIVE — Inkstorm'
+    : mode === 'classic'
+      ? 'OVERDRIVE — Rooftop Rush'
+      : 'OVERDRIVE — Select mode'
+  canvas.setAttribute(
+    'aria-label',
+    touch
+      ? 'Swipe through enemies to slash. Flick up to launch and down to slam. Tap the ground to dash.'
+      : classicLabel,
+  )
+  if (loaded) restart()
+}
+window.addEventListener('hashchange', route)
+el('home').onclick = () => {
+  location.hash = ''
+}
+for (const choice of choices)
+  choice.onclick = () => {
+    audio.start()
+    audio.play('tick')
+  }
+route()
 const art = await loadArt()
 const renderer = new Renderer(canvas, art)
 function resize() {
+  if (mode === 'menu') return
   const { width: w, height: h } = el('stage').getBoundingClientRect()
+  if (mode === 'inkstorm') ink.resize(w / h)
   const pixel = Math.min(2, window.devicePixelRatio)
   canvas.width = Math.round(w * pixel)
   canvas.height = Math.round(h * pixel)
   el('hud').style.setProperty('--scale', String(w / 1440))
   el('hud').style.height = (h * 1440) / w + 'px'
 }
-resize()
+loaded = true
+route()
 window.addEventListener('resize', resize)
 function overlay(open: boolean) {
-  if (open) game.release()
+  if (open) {
+    game.release()
+    pen = undefined
+    ink.cancel()
+  }
+  const touch = mode === 'inkstorm'
+  const match = touch ? ink : game
   paused = open
   el('overlay').hidden = !open
-  el('title').textContent = finished ? (game.phase === 'won' ? 'ROOFTOP CLEAR' : 'KNOCKED OUT') : 'PAUSED'
+  el('title').textContent = finished
+    ? match.phase === 'won'
+      ? touch
+        ? 'STORM CLEAR'
+        : 'ROOFTOP CLEAR'
+      : 'KNOCKED OUT'
+    : 'PAUSED'
   el('stats').hidden = !finished
   el('stats').textContent =
-    'Wave ' + (game.wave + 1) + '   /   ' + game.kills + ' KOs   /   ' + game.best + ' hit best combo'
-  el('moves').hidden = el('tip').hidden = el('restart').hidden = finished
+    'Wave ' + (match.wave + 1) + '   /   ' + match.kills + ' KOs   /   ' + match.best + ' hit best combo'
+  el('moves').hidden = finished || touch
+  el('inkMoves').hidden = finished || !touch
+  el('tip').textContent = touch ? 'Match the arrow on a charging enemy to break its attack.' : classicTip
+  el('tip').hidden = el('restart').hidden = finished
   el('resume').textContent = finished ? 'Fight again' : 'Resume'
-  if (!open) audio.start()
 }
 function restart() {
+  ink = new InkFight()
+  ink.sound = audio.play
+  pen = undefined
   game = new Fight()
   game.sound = audio.play
   renderer.trails = []
+  renderer.lastGhost = 0
   renderer.camera = { zoom: 1, x: 0, y: 0 }
   finished = false
   overlay(false)
+  resize()
 }
 function mute() {
   audio.toggle()
@@ -76,7 +143,7 @@ el('pause').onclick = el('guide').onclick = () => overlay(true)
 el('sound').onclick = mute
 window.addEventListener('blur', () => {
   game.release()
-  if (game.phase === 'active') overlay(true)
+  if (game.phase === 'active' || ink.phase === 'active') overlay(true)
 })
 const keyboard: Record<string, string> = {
   KeyJ: 'j',
@@ -99,6 +166,14 @@ const keyboard: Record<string, string> = {
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (mode === 'menu') {
+    if (['ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowLeft'].includes(e.code)) {
+      e.preventDefault()
+      choices[+(e.code === 'ArrowRight' || e.code === 'ArrowDown')].focus()
+    } else if (e.code === 'Enter' && !choices.some((c) => document.activeElement === c)) choices[0].click()
+    return
+  }
+  if (!loaded) return
   const key = keyboard[e.code]
   if (key && !paused) e.preventDefault()
   if (e.repeat) return
@@ -109,13 +184,13 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (paused) {
-    if (e.code === 'Enter') {
+    if (e.code === 'Enter' && !el('overlay').contains(document.activeElement)) {
       e.preventDefault()
       finished ? restart() : overlay(false)
     }
     return
   }
-  if (key) {
+  if (key && mode === 'classic') {
     audio.start()
     game.press(key)
   }
@@ -157,7 +232,39 @@ stick.onlostpointercapture = () => {
   game.keys.delete('stick')
   ;(stick.firstElementChild as HTMLElement).style.transform = ''
 }
+function contact(e: PointerEvent) {
+  const r = canvas.getBoundingClientRect()
+  return {
+    x: ((e.clientX - r.left) * ink.width) / r.width,
+    y: ((e.clientY - r.top) * ink.height) / r.height,
+  }
+}
+canvas.oncontextmenu = (e) => e.preventDefault()
+canvas.onpointermove = (e) => {
+  if (pen === e.pointerId) ink.drag(contact(e))
+}
+canvas.onpointerup = (e) => {
+  if (pen === e.pointerId) {
+    pen = undefined
+    ink.release(contact(e))
+  }
+}
+canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+  if (pen === e.pointerId) {
+    pen = undefined
+    ink.cancel()
+  }
+}
+el('inkBurst').onclick = () => ink.finisher()
 canvas.onpointerdown = (e) => {
+  if (mode === 'inkstorm') {
+    if (paused || pen !== undefined || e.button !== 0) return
+    audio.start()
+    pen = e.pointerId
+    canvas.setPointerCapture(pen)
+    ink.start(contact(e))
+    return
+  }
   const enemy = renderer.pick(game, e.clientX, e.clientY)
   if (enemy) {
     game.target = enemy
@@ -182,12 +289,61 @@ function hud() {
     btn.classList.toggle('held', game.keys.has(key))
     const timer = btn.querySelector<HTMLElement>('.timer')!
     timer.style.background = cd
-      ? 'conic-gradient(#10101edb ' + (cd / (key === 'j' && p.chain !== 3 ? 0.21 : cooldown[key])) * 360 + 'deg, transparent 0)'
+      ? 'conic-gradient(#10101edb ' +
+        (cd / (key === 'j' && p.chain !== 3 ? 0.21 : cooldown[key])) * 360 +
+        'deg, transparent 0)'
       : ''
     const counter = btn.querySelector('b')!
     const label = cd > 0.3 && i !== 4 ? cd.toFixed(1) : ''
     if (counter.textContent !== label) counter.textContent = label
   })
+}
+function label(node: Element, value: string) {
+  if (node.textContent !== value) node.textContent = value
+}
+function inkHud() {
+  label(el('inkHP'), String(ink.hp))
+  document.querySelector<HTMLElement>('.inkBar div')!.style.transform = 'scaleX(' + ink.hp / 100 + ')'
+  label(el('inkWave'), '0' + (ink.wave + 1))
+  label(el('inkCount'), ink.combo > 1 ? ink.combo + ' HITS' : '')
+  const special = el('inkBurst')
+  special.classList.toggle('ready', ink.charge === 100)
+  special.querySelector('span')!.style.transform = 'scaleX(' + ink.charge / 100 + ')'
+  label(special.querySelector('b')!, ink.charge === 100 ? 'CAST' : Math.floor(ink.charge) + '%')
+  const help = el('inkHelp')
+  help.hidden =
+    ink.phase !== 'ready' &&
+    ink.charge < 100 &&
+    !((ink.wave === 0 || ink.wave === 4) && ink.enemies.some((e) => e.state === 'tell'))
+  label(
+    help,
+    ink.charge === 100
+      ? 'Draw a circle for Inkstorm'
+      : ink.phase === 'ready'
+        ? 'Swipe through enemies to slash'
+        : 'Match the arrow to counter',
+  )
+  for (const item of indicators)
+    item.classList.toggle('active', !!ink.feedback && ink.lastMove === item.dataset.skill)
+}
+
+let padLatch = false
+function menuController() {
+  try {
+    const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard')
+    if (!pad) return
+    const select = pad.buttons[0]?.pressed
+    const axis = pad.axes[0] || 0
+    const left = axis < -0.6 || pad.buttons[14]?.pressed
+    const right = axis > 0.6 || pad.buttons[15]?.pressed
+    if (!padLatch) {
+      if (left || right) choices[+!!right].focus()
+      if (select) (choices.find((c) => c === document.activeElement) ?? choices[0]).click()
+    }
+    padLatch = !!(select || left || right)
+  } catch {
+    /* Gamepad access is optional. */
+  }
 }
 let last = performance.now(),
   carry = 0
@@ -195,26 +351,35 @@ const step = 1 / 120
 function tick(now: number) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.064))
   last = now
-  controller.poll(
-    game,
-    paused,
-    () => (finished ? restart() : overlay(!paused)),
-    () => audio.start(),
-  )
+  requestAnimationFrame(tick)
+  if (mode === 'menu') {
+    menuController()
+    return
+  }
+  const touch = mode === 'inkstorm'
+  const match = touch ? ink : game
+  if (!touch)
+    controller.poll(
+      game,
+      paused,
+      () => (finished ? restart() : overlay(!paused)),
+      () => audio.start(),
+    )
   if (!paused) {
     carry += dt
     while (carry >= step) {
-      game.update(step)
+      match.update(step)
       carry -= step
     }
-    if (game.phase === 'active') audio.rhythm()
-    if (game.phase === 'lost' || game.phase === 'won') {
+    if (match.phase === 'active') audio.rhythm()
+    if (match.phase === 'lost' || match.phase === 'won') {
       finished = true
       overlay(true)
     }
-    hud()
+    if (touch) inkHud()
+    else hud()
   }
-  renderer.render(game, paused ? 0 : dt)
-  requestAnimationFrame(tick)
+  if (touch) drawInk(renderer, ink, art[5])
+  else renderer.render(game, paused ? 0 : dt)
 }
 requestAnimationFrame(tick)

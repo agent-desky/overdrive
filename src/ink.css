@@ -1,0 +1,275 @@
+#stage.touch {
+  width: 100%;
+  height: 100dvh;
+  --u: min(1.45vw, 1.3dvh, 12px);
+  background: #040919;
+}
+.touch #hud {
+  width: 100%;
+  height: 100% !important;
+  transform: none;
+  inset: 0;
+}
+.touch #hud > :not(.right),
+.touch #wave {
+  display: none;
+}
+.touch #hud .right {
+  top: max(env(safe-area-inset-top), calc(2.6 * var(--u)));
+  right: max(env(safe-area-inset-right), calc(2.8 * var(--u)));
+  gap: calc(2 * var(--u));
+}
+.touch .square {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  padding: calc(0.65 * var(--u));
+  box-shadow: 2px 3px #090914;
+}
+#inkHud {
+  position: absolute;
+  inset: max(env(safe-area-inset-top), calc(2.5 * var(--u)))
+    max(env(safe-area-inset-right), calc(2.5 * var(--u)))
+    max(env(safe-area-inset-bottom), calc(2.5 * var(--u)))
+    max(env(safe-area-inset-left), calc(2.5 * var(--u)));
+  pointer-events: none;
+  font-size: var(--u);
+}
+.inkTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-right: 16em;
+}
+.inkVitals,
+.inkTop strong,
+#inkBurst {
+  background: #0b0917;
+  transform: skew(-8deg);
+  border: 2px solid white;
+  padding: 0.55em 1em;
+  box-shadow: 0.35em 0.45em #090817;
+}
+.inkVitals {
+  width: min(27em, 42%);
+  margin-left: 0.5em;
+}
+.inkVitals b {
+  font-size: 2.8em;
+  line-height: 1;
+  display: flex;
+  justify-content: space-between;
+}
+#inkHP {
+  color: #14fbdd;
+}
+.inkBar {
+  height: 1.55em;
+  background: #423056;
+  margin-top: 0.5em;
+}
+.inkBar div {
+  height: 100%;
+  background: #15fbd9;
+  transform-origin: left;
+}
+.inkTop strong {
+  font: 400 2.45em Anton;
+  padding: 0.26em 0.55em;
+}
+#inkWave {
+  color: #ffe332;
+}
+#gestures {
+  display: flex;
+  position: absolute;
+  bottom: 0.4em;
+  left: 0;
+  gap: 1em;
+}
+#gestures div {
+  width: 8em;
+  text-align: center;
+  text-transform: uppercase;
+  filter: drop-shadow(1px 3px #080513);
+  color: var(--tone);
+  font-size: 1em;
+  line-height: 1;
+}
+#gestures b {
+  display: grid;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 auto 0.14em;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: var(--tone);
+  box-shadow: 0 0 0 3px #060616;
+  color: #070816;
+  font: 900 4em Arial;
+  transition: transform 0.1s;
+}
+#gestures .active b {
+  transform: translateY(-0.33em);
+  box-shadow: 0 0 0.45em var(--tone);
+}
+#gestures span {
+  display: block;
+  color: white;
+  font-size: 2.25em;
+  line-height: 1.02;
+}
+#gestures div {
+  font-size: 1em;
+}
+#gestures div em {
+  font-size: 1.82em;
+}
+#inkBurst {
+  position: absolute;
+  right: 0.6em;
+  bottom: 1.35em;
+  width: 14.5em;
+  height: 7em;
+  font-size: 1em;
+  border-color: #ffe237;
+  overflow: hidden;
+}
+#inkBurst b {
+  display: block;
+  position: relative;
+  font-size: 3.1em;
+  color: white;
+  text-shadow: 1px 2px 2px #060615;
+}
+#inkBurst:before {
+  content: 'INKSTORM';
+  font: 400 1.75em Anton;
+  letter-spacing: 0.08em;
+  position: relative;
+  z-index: 1;
+}
+#inkBurst span {
+  position: absolute;
+  inset: 0;
+  background: #b68100;
+  transform-origin: left;
+}
+#inkBurst.ready {
+  animation: pulse 0.45s alternate infinite;
+}
+#inkBurst.ready span {
+  background: #e83263;
+}
+#inkCount {
+  position: absolute;
+  top: 3.2em;
+  left: 0.3em;
+  font: 400 3.4em Anton;
+  color: #ffe333;
+  text-shadow: 3px 4px #090518;
+  transform: skew(-10deg) rotate(-5deg);
+  -webkit-text-stroke: 0.1em #090918;
+  paint-order: stroke;
+}
+#inkHelp {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) skew(-6deg);
+  font-size: 2.6em;
+  white-space: nowrap;
+  top: 17%;
+  background: #0c091be8;
+  padding: 0.27em 1em;
+  text-transform: uppercase;
+  border-bottom: 3px solid #17ebff;
+}
+#inkMoves div {
+  padding: 0.75vh 0;
+  border-bottom: 1px solid #393448;
+}
+#inkMoves b {
+  color: #4bfff0;
+  margin-right: 0.45em;
+}
+@media (min-aspect-ratio: 1/1) {
+  #gestures {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #inkHelp {
+    top: 9%;
+  }
+}
+@media (max-height: 420px) {
+  #overlay section {
+    padding: 10px 16px;
+  }
+  #overlay h1 {
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+  #overlay #tip {
+    margin: 4px 0;
+  }
+  #moves div,
+  #inkMoves div {
+    padding: 2px 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #inkHelp {
+    top: 12%;
+    font-size: 2.45em;
+  }
+  #inkCount {
+    top: 5.7em;
+    font-size: 3.1em;
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  #inkHelp {
+    top: 1%;
+    font-size: 2.35em;
+  }
+}
+#overlay section {
+  width: min(525px, 100%);
+  touch-action: pan-y;
+}
+#overlay section :is(div, p, h1, b) {
+  touch-action: pan-y;
+}
+@media (max-width: 500px) {
+  #overlay section {
+    padding: 18px;
+    font-size: clamp(15px, 4.7vw, 21px);
+  }
+  .actions {
+    gap: 9px;
+  }
+  .actions button {
+    padding: 10px 9px;
+  }
+}
+@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 5/4) {
+  #inkHelp {
+    top: 12%;
+    font-size: 2em;
+  }
+  #gestures {
+    left: 0;
+    transform: none;
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  #gestures {
+    bottom: 0;
+  }
+}
+body {
+  overscroll-behavior: none;
+}
+#arena {
+  -webkit-touch-callout: none;
+}

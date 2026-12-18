@@ -10,7 +10,45 @@
     <meta name="theme-color" content="#110d1f" />
   </head>
   <body>
-    <main id="stage">
+    <nav id="menu" aria-label="Select mode">
+      <div class="brand">
+        <h1>OVER<span>DRIVE</span></h1>
+        <div class="caption">SELECT MODE</div>
+      </div>
+      <div class="choices">
+        <a href="#classic">
+          <div class="cover"></div>
+          <div class="modeText">
+            <small
+              ><svg viewBox="0 0 32 22">
+                <path d="M2 7Q3 1 9 2L22 2Q29 1 30 9L31 16Q31 23 25 19L21 15H11L6 20Q0 21 1 15Z" />
+                <path stroke="var(--accent)" stroke-width="2.4" d="M6 9h8M10 5v8M20 10h3M24 7h3" />
+              </svg>
+              Classic</small
+            >
+            <strong>Rooftop Rush</strong>
+          </div>
+          <i></i>
+        </a>
+        <a href="#inkstorm">
+          <div class="cover"></div>
+          <div class="modeText">
+            <small
+              ><svg viewBox="0 0 28 28">
+                <path d="M11 16V6a2 2 0 014 0v7l1-2q3-1 3 2 3-2 4 1 5-1 2 8l-2 5H12L4 17q-1-4 3-3Z" />
+                <path fill="none" stroke="currentColor" stroke-width="2.2" d="M7 10a7 7 0 1112 0" />
+              </svg>
+              Touch</small
+            >
+            <strong>Inkstorm</strong>
+          </div>
+          <i></i>
+        </a>
+      </div>
+      <div id="selectHint">Choose your fight</div>
+    </nav>
+    <div id="loading" hidden>Loading…</div>
+    <main id="stage" hidden>
       <canvas
         id="arena"
         aria-label="Rooftop battle. WASD to move, J to slash, K to launch, L to fire, I to dive and Space to dash. Escape for controls."
@@ -61,26 +99,54 @@
         <button id="jump">Jump</button>
         <div id="stick"><div></div></div>
       </div>
-      <div id="overlay" hidden>
-        <section>
-          <h1 id="title">PAUSED</h1>
-          <p id="stats"></p>
-          <div id="moves">
-            <div><kbd>WASD</kbd> Move <kbd>SHIFT</kbd> Jump <kbd>TAB</kbd> Target</div>
-            <div><kbd>SPACE</kbd> Dash through an attack for a perfect dodge</div>
-            <div><kbd>J</kbd> Hold for a four-hit rush. Chase airborne targets</div>
-            <div><kbd>K</kbd> Launch nearby enemies and follow them up</div>
-            <div><kbd>L</kbd> Fire a volley while you move or attack</div>
-            <div><kbd>I</kbd> Dive and slam enemies into the roof</div>
-            <div><kbd>R</kbd> Unleash Overdrive at 100% and recover health</div>
+      <div id="inkHud" hidden>
+        <div class="inkTop">
+          <div class="inkVitals">
+            <b>KAI <span id="inkHP"></span></b>
+            <div class="inkBar"><div></div></div>
           </div>
-          <p id="tip">Link another ability after the fourth slash to skip recovery.</p>
-          <div class="actions">
-            <button id="resume">RESUME</button><button id="restart">RESTART</button>
-          </div>
-        </section>
+          <strong>WAVE <span id="inkWave">01</span></strong>
+        </div>
+        <div id="inkCount"></div>
+        <div id="inkHelp">Swipe through enemies to slash</div>
+        <div id="gestures">
+          <div data-skill="shot"><b>◎</b><em>Tap</em><span>Shot</span></div>
+          <div data-skill="slash"><b>↔</b><em>Swipe</em><span>Slash</span></div>
+          <div data-skill="launch"><b>↑</b><em>Flick</em><span>Launch</span></div>
+          <div data-skill="slam"><b>↓</b><em>Flick</em><span>Slam</span></div>
+          <div data-skill="dash"><b>✧</b><em>Floor</em><span>Dash</span></div>
+        </div>
+        <button id="inkBurst" aria-label="Inkstorm finisher"><span></span><b>0%</b></button>
       </div>
     </main>
+    <div id="overlay" hidden>
+      <section>
+        <h1 id="title">PAUSED</h1>
+        <p id="stats"></p>
+        <div id="moves">
+          <div><kbd>WASD</kbd> Move <kbd>SHIFT</kbd> Jump <kbd>TAB</kbd> Target</div>
+          <div><kbd>SPACE</kbd> Dash through an attack for a perfect dodge</div>
+          <div><kbd>J</kbd> Hold for a four-hit rush. Chase airborne targets</div>
+          <div><kbd>K</kbd> Launch nearby enemies and follow them up</div>
+          <div><kbd>L</kbd> Fire a volley while you move or attack</div>
+          <div><kbd>I</kbd> Dive and slam enemies into the roof</div>
+          <div><kbd>R</kbd> Unleash Overdrive at 100% and recover health</div>
+        </div>
+        <div id="inkMoves" hidden>
+          <div><b>Tap an enemy</b> Fire twin bolts</div>
+          <div><b>Swipe across</b> Cut every enemy in the stroke</div>
+          <div><b>Flick up</b> Launch and juggle</div>
+          <div><b>Flick down</b> Slam for splash damage</div>
+          <div><b>Tap open ground</b> Dash out of danger</div>
+          <div><b>Draw a circle</b> Unleash Inkstorm at 100%</div>
+        </div>
+        <p id="tip">Link another ability after the fourth slash to skip recovery.</p>
+        <div class="actions">
+          <button id="resume">RESUME</button><button id="restart">RESTART</button
+          ><button id="home">Main menu</button>
+        </div>
+      </section>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

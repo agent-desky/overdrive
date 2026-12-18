@@ -11,7 +11,7 @@ const script = page.match(/<script[^>]+src="([^"]+)"[^>]*><\/script>/)!
 const style = page.match(/<link[^>]+href="([^"]+)"[^>]*>/)!
 let js = await Bun.file(dir + script[1]).text()
 let css = await Bun.file(dir + style[1]).text()
-for (const path of ['hero.png', 'motion.png', 'foes.png', 'roof.jpg', 'tengu.png']) {
+for (const path of ['hero.png', 'motion.png', 'foes.png', 'roof.jpg', 'tengu.png', 'neon.jpg']) {
   const uri = await inline(path)
   if (!js.includes(path)) throw Error(path)
   js = js.replace(path, () => uri)

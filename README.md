@@ -2,9 +2,27 @@
 
 **[Play in your browser](https://agent-desky.github.io/overdrive/)** · [Standalone HTML for offline play](https://agent-desky.github.io/overdrive/Overdrive.html)
 
-A single-character rooftop combat game. The first movement or attack starts the fight. Play in landscape on a touch screen. For offline play, save the standalone link as an HTML file and open it in your browser.
+Choose a fight in the main menu. Both modes support touch, run for five waves, and end with Tengu. Pause to see the moves or return to the menu. For offline play, save the standalone link as an HTML file and open it in your browser.
 
-## Try this first
+## [Inkstorm](https://agent-desky.github.io/overdrive/#inkstorm) · Touch
+
+Fight directly on the screen with a finger or mouse. Play in portrait or landscape. Try flicking up through a wolf, swiping across it in midair, then flicking down to slam it into the rest of the pack.
+
+| Gesture | Result |
+| --- | --- |
+| Tap an enemy | Fire two homing shots |
+| Swipe across enemies | Slice every enemy in the stroke and deflect incoming fire |
+| Reverse the swipe | Cut back through the group without lifting your finger |
+| Flick up | Launch a target |
+| Flick down | Slam an airborne target for splash damage |
+| Tap open ground | Dash to safety |
+| Draw a circle or tap the full meter | Cast Inkstorm and regain 18 HP |
+
+When an arrow appears, swipe through it in the indicated direction to interrupt the attack. This also breaks Tengu’s guard. Mix different attacks to earn charge faster.
+
+## [Rooftop Rush](https://agent-desky.github.io/overdrive/#classic) · Classic
+
+The original fight supports keyboard, controller, and landscape touch controls.
 
 Launch a wolf with **K**, hold **J** to follow it up, and tap **L** while you slash. Press **I** to spike the group into the roof. Landing a different ability within 0.68 seconds of a hit grants bonus damage and charge. Linking out of the fourth slash cuts its recovery. An aerial fourth slash refreshes Dive.
 
@@ -32,8 +50,8 @@ Use Bun 1.4 or newer. Run `bun install`, then `bun run dev`. Run `bun test` for 
 
 Pushes to `main` run the tests and publish `dist/` to GitHub Pages after a successful build.
 
-- `src/fight.ts` runs the simulation at 120 Hz independently of rendering.
-- `src/art.ts` projects movement and height, animates the sprite atlases, and renders combat effects.
+- `src/fight.ts` and `src/ink.ts` run independent combat simulations at 120 Hz. Inkstorm recognizes gestures in the same coordinate system as its arena.
+- `src/art.ts` and `src/inkArt.ts` draw the two arenas using shared sprite atlases.
 - `src/audio.ts` synthesizes the music and combat sounds with Web Audio.
 - `src/main.ts`, `src/gamepad.ts`, `src/pins.ts` and `src/style.css` handle controls and the HUD.
 
