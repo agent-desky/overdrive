@@ -1,5 +1,5 @@
 import { Renderer } from './art'
-import { InkFight, InkEnemy, glyph, paint, gesture, type XY } from './ink'
+import { InkFight, InkEnemy, linkWindow, glyph, paint, gesture, type XY } from './ink'
 import { clamp } from './fight'
 
 export function drawInk(r: Renderer, g: InkFight, bg: HTMLImageElement) {
@@ -97,10 +97,26 @@ export function drawInk(r: Renderer, g: InkFight, bg: HTMLImageElement) {
     )
     if (g.marked.has(e))
       r.oval(x, y, e.radius, e.radius, g.centered.has(e) ? paint[gesture(g.path)] : '#a7a5bb', 4)
-    if (e.canSpike && e.state !== 'tell') {
-      r.oval(x, y, e.radius + 3, e.radius + 3, '#c286ff', 3)
-      r.text('SLAM', x, y + offset + 28, 28, paint.slam)
-    }
+    if (e.canSpike) r.oval(x, y, e.radius + 3, e.radius + 3, paint.slam, 3)
+    if (e.chain.length) {
+      const row = y + offset + 26
+      const ready = e.chain.length === 2
+      c.fillStyle = '#09071b'
+      c.fillRect(x - 58, row - 20, 116, 43)
+      c.fillStyle = ready ? paint.storm : 'white'
+      c.fillRect(x - 56, row + 18, (112 * e.linkTime) / linkWindow, 4)
+      c.textAlign = 'center'
+      c.font = '900 30px Arial'
+      for (let i = 0; i < 3; i++) {
+        const move = e.chain[i]
+        const slot = x + (i - 1) * 37
+        if (move) {
+          c.fillStyle = paint[move]
+          c.fillText(glyph[move], slot, row + 10)
+        } else r.oval(slot, row, 8, 8, ready ? paint.storm : '#8e88a8', 3)
+      }
+      if (e.canSpike) r.text('SLAM', x, row + 48, 25, paint.slam)
+    } else if (e.canSpike) r.text('SLAM', x, y + offset + 28, 28, paint.slam)
     const bar = Math.max(95, y - offset - 24)
     c.fillStyle = '#080716'
     c.fillRect(x - e.radius * 0.6 - 4, bar - 4, e.radius * 1.2 + 8, 15)
@@ -128,32 +144,34 @@ export function drawInk(r: Renderer, g: InkFight, bg: HTMLImageElement) {
   )
   for (const e of g.enemies)
     if (e.state === 'tell') {
-      const x = e.pos.x,
-        y = e.pos.y - 8
+      const x = e.x,
+        y = e.pos.y
       const color = e.tried ? '#ff5a4a' : e.perfect ? paint.storm : e.open ? paint.dash : '#ff3559'
-      const radius = e.open ? 49 : 42
+      const radius = e.open ? 37 : 27
       if (e.breed === 'tengu') {
         r.oval(x, y, 134, 134, '#734ede44')
         r.oval(x, y, 134, 134, color, 5)
       }
-      r.oval(x, y, radius + 4, radius + 4, '#080519')
-      r.oval(x, y, radius - 4, radius - 4, e.open ? color : '#100b1b')
-      r.oval(x, y, radius, radius, '#635575', 3)
+      const cx = x + e.radius * (x < w - 155 ? 0.88 : -0.88)
+      const cy = y - e.radius * 0.63
+      r.oval(cx, cy, radius + 4, radius + 4, '#080519')
+      r.oval(cx, cy, radius - 4, radius - 4, e.open ? color : '#100b1b')
+      r.oval(cx, cy, radius, radius, '#635575', 3)
       const progress = e.open
         ? e.timer / e.window
         : e.tried
           ? e.timer / e.wind
           : (e.timer - e.window) / (e.wind - e.window)
       c.beginPath()
-      c.arc(x, y, radius, -Math.PI / 2, Math.PI * (2 * progress - 0.5))
+      c.arc(cx, cy, radius, -Math.PI / 2, Math.PI * (2 * progress - 0.5))
       c.strokeStyle = color
       c.lineWidth = 7
       c.stroke()
-      c.font = '900 51px Arial'
+      c.font = e.open ? '900 43px Arial' : '900 33px Arial'
       c.fillStyle = e.open ? '#070a14' : e.tried ? color : paint[e.cue]
       c.textAlign = 'center'
-      c.fillText(e.tried ? '!' : glyph[e.cue], x, y + 16)
-      r.text(e.open ? 'NOW' : e.tried ? 'DASH' : 'WAIT', x, y + 77, 28, color)
+      c.fillText(e.tried ? '!' : glyph[e.cue], cx, cy + (e.open ? 13 : 10))
+      if (e.open) r.text('NOW', cx, cy + 61, 24, color)
     }
   for (const b of g.bullets) {
     const color = b.target ? paint.shot : '#ff1952'

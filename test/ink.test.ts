@@ -84,29 +84,43 @@ function warning(time: number) {
   return { g, boss, up }
 }
 
-test('spamming the matching move early spends the counter and leaves the attack live', () => {
+test('a launcher works through a warning, but repeating it cannot counter', () => {
   const { g, boss, up } = warning(0.7)
   draw(g, up)
-  expect(boss.total - boss.hp).toBe(2)
-  expect(boss.tried).toBe(true)
+  expect(boss.total - boss.hp).toBe(12)
+  expect(boss.tried).toBe(false)
+  const charge = g.charge
   tick(g, 0.45)
-  draw(g, up)
+  expect(boss.air).toBeGreaterThan(100)
+  expect(boss.open).toBe(true)
+  draw(g, [boss.pos, { x: boss.x, y: boss.pos.y - 90 }])
+  expect(boss.tried).toBe(true)
   expect(boss.state).toBe('tell')
-  expect(g.charge).toBe(0)
+  expect(g.charge).toBe(charge)
   expect(g.slow).toBe(0)
   tick(g, 0.6)
   expect(g.hp).toBeLessThan(100)
 })
 test('a failed attempt still gives the player a chance to dash clear', () => {
-  const { g, boss, up } = warning(0.7)
-  draw(g, up)
+  const { g, boss } = warning(0.32)
+  draw(g, [boss.pos, { x: boss.x + 95, y: boss.y }])
+  expect(boss.tried).toBe(true)
   tick(g, 0.23)
   draw(g, [{ x: 580, y: 1100 }])
   tick(g, 1)
   expect(g.hp).toBe(100)
   expect(boss.stun).toBe(0)
 })
-test('a correct stroke on green breaks guard, a last instant break fills Flow', () => {
+test('an opener before green can link directly into a counter', () => {
+  const { g, boss, up } = warning(0.7)
+  draw(g, [boss.pos, { x: boss.x + 95, y: boss.y }])
+  tick(g, 0.45)
+  draw(g, up)
+  expect(boss.state).toBe('wait')
+  expect(boss.chain).toEqual(['slash', 'launch'])
+  expect(g.slow).toBeGreaterThan(0.3)
+})
+test('a correct stroke on green interrupts, a last instant break fills Flow', () => {
   for (const t of [0.29, 0.12]) {
     const { g, boss, up } = warning(t)
     expect(boss.open).toBe(true)
@@ -134,8 +148,75 @@ test('a wrong direction, glancing swipe or held stroke cannot fish for a second 
     tick(g, 0.21)
     draw(g, up)
     expect(boss.state).toBe('tell')
-    expect(g.flow).toBe(0)
+    expect(boss.tried).toBe(true)
+    expect(g.slow).toBe(0)
+    expect(g.flow).toBe(kind === 'wrong' ? 1 : 0)
   }
+})
+test('a Rush breaks a wind-up before green, in any order, including a shot finish', () => {
+  for (const moves of ['↑→↓', '•↓→', '↓•↑', '→↑•']) {
+    const { g, boss } = warning(0.98)
+    for (const move of moves) {
+      const { x, y } = boss.pos
+      draw(g, [
+        { x, y },
+        { x: x + (move === '→' ? 95 : 0), y: y + (move === '↑' ? -95 : move === '↓' ? 95 : 0) },
+      ])
+      tick(g, 0.25)
+    }
+    expect(boss.state).toBe('wait')
+    expect(boss.rushResist).toBeGreaterThan(2)
+    expect(boss.total - boss.hp).toBeGreaterThan(100)
+    expect(g.flow).toBe(3)
+    expect(g.charge).toBeGreaterThan(25)
+  }
+})
+test('a second Rush still hits hard but cannot lock Tengu out of its next attack', () => {
+  const { g, boss } = warning(0.98)
+  for (let i = 0; i < 2; i++) {
+    draw(g, [boss.pos])
+    tick(g, 0.26)
+    draw(g, [boss.pos, { x: boss.x + 95, y: boss.y }])
+    tick(g, 0.26)
+    const hp = boss.hp
+    draw(g, [boss.pos, { x: boss.x, y: boss.y + 95 }])
+    expect(hp - boss.hp).toBeGreaterThan(70)
+    if (!i) {
+      expect(boss.state).toBe('wait')
+      tick(g, 1.1)
+    }
+    expect(boss.state).toBe('tell')
+  }
+  tick(g, 0.63)
+  expect(boss.state).toBe('attack')
+})
+test('links stay on their targets and expire after a pause or taking damage', () => {
+  const g = arena()
+  const [a, b] = g.enemies
+  draw(g, [a.pos])
+  tick(g, 0.3)
+  draw(g, [b.pos, { x: b.x, y: b.y - 95 }])
+  tick(g, 0.3)
+  draw(g, [a.pos, { x: a.x + 95, y: a.y }])
+  expect(a.chain).toEqual(['shot', 'slash'])
+  expect(b.chain).toEqual(['launch'])
+  expect(g.flow).toBe(1)
+  tick(g, 0.95)
+  expect(b.chain).toEqual([])
+  expect(a.chain.length).toBe(2)
+  g.hurt(10)
+  expect(a.chain).toEqual([])
+})
+test('twin shots, return cuts and two alternating moves cannot fake a third move', () => {
+  const { g, boss } = warning(0.98)
+  draw(g, [boss.pos])
+  tick(g, 0.3)
+  draw(g, [boss.pos, { x: boss.x + 135, y: boss.y }, boss.pos])
+  tick(g, 0.3)
+  draw(g, [boss.pos])
+  expect(boss.chain).toEqual(['slash', 'shot'])
+  expect(boss.state).toBe('tell')
+  expect(g.flow).toBe(2)
 })
 test('a single scribble never converts reversals into casts or freezes time', () => {
   const { g, boss } = warning(0.33)
@@ -203,6 +284,32 @@ test('unanswered attacks can end the fight', () => {
   tick(g, 50)
   expect<string>(g.phase).toBe('lost')
   expect(g.hp).toBe(0)
+})
+test('both ground and aerial combos can clear all five waves with counters disabled', () => {
+  for (const route of ['↑→↓', '•→↓']) {
+    const g = arena()
+    let i = 0
+    while (g.clock < 55 && g.phase !== 'won' && g.phase !== 'lost') {
+      if (g.storm || g.transition) {
+        tick(g, 1 / 120)
+        continue
+      }
+      if (g.charge === 100) {
+        draw(g, circle)
+        continue
+      }
+      const { x, y } = g.enemies[0].pos
+      const move = route[i++ % route.length]
+      g.start({ x, y })
+      tick(g, 0.08)
+      // Disable only the counter opportunity. Attacks still track and fire.
+      for (const e of g.enemies) if (e.open) e.tried = true
+      g.release({ x: x + (move === '→' ? 95 : 0), y: y + (move === '↑' ? -95 : move === '↓' ? 95 : 0) })
+      tick(g, 0.42)
+    }
+    expect(g.phase).toBe('won')
+    expect(g.kills).toBe(18)
+  }
 })
 test('timed gesture play can clear all five waves, including a rotation mid-fight', () => {
   const g = arena()

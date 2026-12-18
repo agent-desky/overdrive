@@ -18,9 +18,11 @@ Fight directly on the screen with a finger or mouse. Play in portrait or landsca
 | Tap open ground | Dash to safety |
 | Draw a circle or tap the full meter | Cast Inkstorm and regain 18 HP |
 
-**Counter once per warning.** Wait for the ring to turn green and show **NOW**, then swipe through the center in the arrow’s direction. A gold ring marks the final 0.15 seconds. Counter then to fill all three Flow segments. If you swipe too early or miss the direction, the enemy locks its aim. Tap open ground outside the danger zone to dodge.
+**Start a Rush.** Chain three different attacks on one enemy in any order, with up to 1.15 seconds between moves. The icons under each enemy show your last moves and the time left to link. Try tap → slash → launch, then chase with a slam. You can weave between enemies or dash mid-combo. A Rush fills Flow, adds 40 damage and interrupts a wind-up. After a Rush interrupt, that enemy resists another for three seconds.
 
-**Build Flow.** Switch attacks on the same enemy within 1.15 seconds. Hit multiple centers in one stroke, deflect a projectile, counter, or time a slam to reach full power. After launching, wait for **SLAM** or cut the target in midair to bring the cue up sooner. Flow boosts damage and charge, fades during lulls, and resets when you take damage or cast Inkstorm.
+**Keep attacking through warnings.** Your attacks deal full damage while an enemy winds up. For a counter, match the arrow with a clean swipe when it turns green. Only the first swipe on green counts. Gold marks the final 0.15 seconds and a perfect counter fills Flow. You can also tap open ground to dodge once the enemy locks its aim.
+
+**Keep Flow going.** Switch attacks, hit multiple centers, deflect projectiles or spike an airborne enemy on the purple cue. Flow boosts damage and charge, fades during lulls and resets when you take damage or cast Inkstorm.
 
 Lift between attacks. Repeating the same move deals reduced damage. Rapid inputs, glancing hits, and scribbles only chip away at health and won’t build charge.
 

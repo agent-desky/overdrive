@@ -11,7 +11,10 @@ export const paint = {
   dash: '#56ffae',
   storm: '#fff037',
 }
-export const glyph = { slash: '↔', launch: '↑', slam: '↓' }
+type Attack = Direction | 'shot'
+export const linkWindow = 1.15
+const rushDamage = 40
+export const glyph = { shot: '◎', slash: '↔', launch: '↑', slam: '↓' }
 export const distance = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y)
 const headings: Direction[] = ['slash', 'launch', 'slam']
 const waves: Breed[][] = [
@@ -83,6 +86,31 @@ export class InkEnemy {
   get canSpike() {
     return this.air > 20 && (this.juggled || this.rise < 250)
   }
+  chain: Attack[] = []
+  linkTime = 0
+  lastAttack?: Attack
+  rushResist = 0
+  repeats(move: Attack) {
+    return this.lastAttack === move && this.linkTime > linkWindow - 0.86
+  }
+  resetChain() {
+    this.chain = []
+    this.linkTime = 0
+    this.lastAttack = undefined
+  }
+  // Each finger lift can add one move, even for twin bolts and return cuts.
+  link(move: Attack) {
+    const repeat = this.repeats(move)
+    if (this.lastAttack === move) this.chain = []
+    this.lastAttack = move
+    this.linkTime = linkWindow
+    if (repeat) return false
+    if (this.chain[0] === move) this.chain.shift()
+    this.chain.push(move)
+    if (this.chain.length < 3) return false
+    this.chain = []
+    return true
+  }
   flash = 0
   stun = 0
   round = 0
@@ -141,11 +169,8 @@ export class InkFight {
   best = 0
   kills = 0
   grace = 0
-  last: Move = 'dash'
   flow = 0
   flowTime = 0
-  previous = new Set<InkEnemy>()
-  lastHit = -Infinity
   lastInput = -Infinity
   lastChip = -Infinity
   hint = ''
@@ -320,7 +345,6 @@ export class InkFight {
 
     const rushed = this.clock - this.lastInput < 0.19
     this.lastInput = this.clock
-    const repeat = this.last === move && this.clock - this.lastHit < 0.86
     const straight = cut.clean && this.hold <= 0.6
     const clean = !rushed && (move === 'shot' || straight || returning)
     const aimed = hits.filter((e) => this.centered.has(e))
@@ -350,32 +374,48 @@ export class InkFight {
       for (let i = 1; i < stroke.length; i++) this.fx('line', stroke[i - 1], color, 14, 0.26, '', stroke[i])
     }
     const targets = move === 'shot' ? aimed.slice(0, 1) : aimed
-    const exposed = targets.filter((e) => e.state !== 'tell' || breaks.has(e))
-    const link =
-      this.clock - this.lastHit <= 1.15 && move !== this.last && exposed.some((e) => this.previous.has(e))
+    const strong: InkEnemy[] = []
+    const rushes = new Set<InkEnemy>()
+    let link = false
+    for (const e of targets) {
+      if (!e.repeats(move)) strong.push(e)
+      if (e.linkTime && e.lastAttack !== move) link = true
+      if (e.link(move)) rushes.add(e)
+    }
     const perfect = [...breaks].some((e) => e.perfect)
-    const spike = move === 'slam' && exposed.some((e) => e.canSpike)
-    const multi = !repeat && exposed.length > 1
-    const skill = perfect ? 3 : breaks.size || spike ? 2 : link || deflected || multi ? 1 : 0
+    const spike = move === 'slam' && strong.some((e) => e.canSpike)
+    const multi = strong.length > 1
+    const skill = perfect || rushes.size ? 3 : breaks.size || spike ? 2 : link || deflected || multi ? 1 : 0
     if (skill) {
-      // Simple links sustain Flow. The last pip needs timing or spatial precision.
       const ceiling = skill > 1 || deflected || multi ? 3 : 2
       this.flow = Math.max(this.flow, Math.min(ceiling, this.flow + skill))
       this.flowTime = 2.3
       this.fill(skill * 5)
       this.hintTime = 0
     }
-    if (!hits.length) return
-    if (exposed.length) {
-      this.lastHit = this.clock
-      this.last = move
-      this.previous = new Set(exposed)
-    }
-    const weak = repeat && !breaks.size
-    const power = weak ? 0.26 : [0.52, 0.7, 0.85, 1.26][this.flow] * (link ? 1.28 : 1)
-    if (weak && exposed.length) {
+    if (!targets.length) return
+    const repeat = !strong.length
+    const power = [0.52, 0.7, 0.85, 1.26][this.flow] * (link ? 1.28 : 1)
+    if (repeat) {
       this.hint = 'Switch moves to build Flow'
       this.hintTime = 0.7
+    }
+    for (const e of rushes) {
+      // Only a live wind-up can be broken. Keep the next attack on schedule
+      // if the fighter is already staggered, recovering, or lunging.
+      if (e.state === 'tell' && !e.rushResist && !breaks.has(e)) {
+        e.state = 'wait'
+        e.stun = 0.42
+        e.timer = e.breed === 'tengu' ? 0.56 : 1.25
+        e.rushResist = 3
+      }
+      this.fx('ring', e.pos, paint.storm, 204, 0.32)
+      this.fx('spark', e.pos, paint.storm, 164, 0.3)
+      if (!breaks.has(e)) this.fx('label', point(e.x, e.pos.y - 42), paint.storm, 42, 0.62, 'RUSH!')
+    }
+    if (rushes.size) {
+      this.slow = Math.max(this.slow, 0.14)
+      this.sound('boom')
     }
     if (move === 'shot') {
       const e = targets[0]
@@ -390,48 +430,45 @@ export class InkFight {
           vy: -600,
           target: e,
           time: 1.25,
-          power: Math.round(10 * power),
-          earn: !weak && sign === 1,
+          power: repeat ? 3 : Math.round(10 * power) + (rushes.has(e) ? rushDamage / 2 : 0),
+          earn: !repeat && sign === 1,
         })
       this.sound('l')
       return
     }
-    this.strike(move, hits, exposed, breaks, power, weak, to, returning ? cut.turn : undefined)
+    this.strike(move, hits, strong, breaks, rushes, power, to, returning ? cut.turn : undefined)
   }
-  private counters(hits: InkEnemy[], move: Move, precise: boolean) {
-    // The first swipe commits the counter. Allow a short grace period for
-    // strokes already in progress when the enemy started winding up.
+  private counters(hits: InkEnemy[], move: Attack, precise: boolean) {
+    // Before the ring opens, swipes are ordinary attacks. During the
+    // window only the first swipe can counter, but every move can link.
     const breaks = new Set<InkEnemy>()
     for (const e of hits) {
-      if (e.state !== 'tell' || e.tried || move === 'shot' || e.timer > e.wind - 0.12) continue
+      if (!e.open || move === 'shot') continue
       if (
-        e.open &&
         precise &&
+        !e.repeats(move) &&
         this.centered.has(e) &&
         e.cue === move &&
         e.timer + this.hold <= e.window + 0.07
       )
         breaks.add(e)
-      else {
-        this.fx('label', e.pos, '#ff994a', 28, 0.5, e.open ? 'MISS' : 'EARLY')
-        e.tried = true
-      }
+      else e.tried = true
     }
     return breaks
   }
   private strike(
     move: Direction,
     hits: InkEnemy[],
-    exposed: InkEnemy[],
+    strong: InkEnemy[],
     breaks: Set<InkEnemy>,
+    rushes: Set<InkEnemy>,
     power: number,
-    weak: boolean,
     to: XY,
     turn?: XY,
   ) {
     const color = paint[move]
-    const last = exposed.at(-1)
-    if (last && !weak) {
+    const last = strong.at(-1)
+    if (last) {
       this.hero.dir = last.x > this.width / 2 ? 1 : -1
       const side = last.radius + 42
       this.move(
@@ -446,11 +483,8 @@ export class InkFight {
         this.damage(e, 2, move, false)
         continue
       }
+      const weak = !strong.includes(e)
       const counter = breaks.has(e)
-      if (e.state === 'tell' && !counter) {
-        this.damage(e, e.breed === 'tengu' ? 2 : 5, move, false)
-        continue
-      }
       if (counter) {
         const precise = e.perfect
         e.state = 'wait'
@@ -464,7 +498,7 @@ export class InkFight {
           precise ? paint.storm : paint.dash,
           39,
           0.63,
-          precise ? 'PERFECT!' : 'BREAK!',
+          rushes.has(e) ? (precise ? 'PERFECT RUSH!' : 'RUSH BREAK!') : precise ? 'PERFECT!' : 'BREAK!',
         )
         this.sound('ready')
       }
@@ -484,7 +518,7 @@ export class InkFight {
           if (airborne) base = 35
           if (e.canSpike) {
             base = 74
-            this.fx('label', e.pos, paint.slam, 32, 0.48, 'SPIKE!')
+            if (!rushes.has(e) && !counter) this.fx('label', e.pos, paint.slam, 32, 0.48, 'SPIKE!')
             for (const other of this.enemies)
               if (!hits.includes(other) && distance(e, other) < 300) splash.add(other)
           }
@@ -493,15 +527,15 @@ export class InkFight {
           this.fx('ring', e, color, airborne ? 275 : 125, 0.38)
         }
       }
-      const bonus = weak ? 0 : (exposed.length - 1) * 6
-      const amount = (base + bonus) * power * (airborne ? 1.16 : 1) + (counter ? 46 : 0)
-      this.damage(e, Math.round(amount), move, !weak)
+      const bonus = weak ? 0 : (strong.length - 1) * 6
+      const amount = (base + bonus) * (weak ? 0.26 : power) * (airborne ? 1.16 : 1) + (counter ? 46 : 0)
+      this.damage(e, Math.round(amount) + (rushes.has(e) ? rushDamage : 0), move, !weak)
       if (turn && segmentDistance(e.pos, turn, to) < e.radius * 0.72)
         this.damage(e, Math.round(amount * 0.5), move, false)
     }
     for (const other of splash) this.damage(other, Math.round(24 * power), 'slam', false)
-    this.shake = weak ? 1 : move === 'slam' ? 11 : 6
-    if (!weak && last) this.sound(move === 'slam' ? 'boom' : 'hit')
+    this.shake = !last ? 1 : rushes.size || move === 'slam' ? 11 : 6
+    if (last && !rushes.size) this.sound(move === 'slam' ? 'boom' : 'hit')
   }
   move(p: XY, frame: number, pose: number) {
     const h = this.hero
@@ -525,11 +559,9 @@ export class InkFight {
     if (this.charge < 100 && this.charge + n >= 100) this.sound('ready')
     this.charge = Math.min(100, this.charge + n)
   }
-  damage(e: InkEnemy, amount: number, move: Move, earn = true) {
+  damage(e: InkEnemy, n: number, move: Move, earn = true) {
     if (e.hp <= 0) return
-    const guarded = e.state === 'tell' && move !== 'storm'
-    const n = guarded ? Math.min(amount, e.breed === 'tengu' ? 2 : 5) : amount
-    if (!guarded && n > 2) {
+    if (n > 2) {
       this.combo++
       this.grace = 2.05
       this.best = Math.max(this.combo, this.best)
@@ -541,13 +573,13 @@ export class InkFight {
       'spark',
       e.pos,
       paint[move],
-      guarded || n <= 5 ? 25 : move === 'shot' ? 47 : this.flow === 3 ? 126 : 94,
+      n <= 5 ? 25 : move === 'shot' ? 47 : this.flow === 3 ? 126 : 94,
       0.21,
     )
     this.fx(
       'label',
       point(e.x + (this.combo % 2 ? 21 : -21), e.y - e.air + 39),
-      guarded || n < 5 ? '#b9b3c9' : this.flow === 3 ? paint.storm : 'white',
+      n < 5 ? '#b9b3c9' : this.flow === 3 ? paint.storm : 'white',
       n > 40 ? 46 : 32,
       0.46,
       '' + n,
@@ -558,6 +590,10 @@ export class InkFight {
       this.sound('break')
     }
   }
+  private resetFlow() {
+    this.flow = this.flowTime = 0
+    for (const e of this.enemies) e.resetChain()
+  }
   finisher() {
     if (this.charge < 100 || this.storm || this.transition || this.phase !== 'active') return
     this.charge = 0
@@ -566,8 +602,7 @@ export class InkFight {
     this.hp = Math.min(100, this.hp + 18)
     this.bullets = []
     this.hero.inv = 1.4
-    this.flow = this.flowTime = 0
-    this.previous.clear()
+    this.resetFlow()
     this.sound('r')
     this.fx('ring', this.hero, paint.storm, this.width, 0.72)
   }
@@ -575,8 +610,7 @@ export class InkFight {
     if (this.hero.inv > 0 || this.phase !== 'active') return
     this.hp = Math.max(0, this.hp - n)
     this.combo = this.grace = 0
-    this.flow = this.flowTime = 0
-    this.previous.clear()
+    this.resetFlow()
     Object.assign(this.hero, { pose: 0.28, frame: 10, inv: 0.8 })
     this.sound('hurt')
     this.red = 0.3
@@ -589,6 +623,9 @@ export class InkFight {
   }
   enemy(e: InkEnemy, dt: number) {
     e.flash = decay(e.flash, dt)
+    e.rushResist = decay(e.rushResist, dt)
+    e.linkTime = decay(e.linkTime, dt)
+    if (!e.linkTime && e.lastAttack) e.resetChain()
     e.stun = decay(e.stun, dt)
     if (e.air || e.rise > 0) {
       e.rise -= 940 * dt

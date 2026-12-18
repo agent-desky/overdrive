@@ -114,7 +114,7 @@ function overlay(open: boolean) {
   el('moves').hidden = finished || touch
   el('inkMoves').hidden = finished || !touch
   el('tip').textContent = touch
-    ? 'One try per arrow. Swipe on NOW to counter. If you miss, tap open ground to dodge.'
+    ? 'Rush can interrupt a wind-up. You can also swipe through the enemy in the green arrow’s direction to counter.'
     : classicTip
   el('tip').hidden = el('restart').hidden = finished
   el('resume').textContent = finished ? 'Fight again' : 'Resume'
@@ -316,18 +316,15 @@ function inkHud() {
   flow.classList.toggle('max', ink.flow === 3)
   for (let i = 0; i < 3; i++) flow.children[i + 1].classList.toggle('lit', i < ink.flow)
   const help = el('inkHelp')
-  const cue = ink.enemies.find((e) => e.state === 'tell')
   let tip = ''
   if (ink.phase === 'ready') tip = 'Swipe through enemy centers'
-  else if (cue && (ink.wave === 0 || ink.wave === 4)) {
-    tip = cue.tried
-      ? 'Tap open ground to dodge'
-      : cue.open
-        ? 'Match the arrow now!'
-        : 'Wait for green to counter'
-  } else if (ink.charge === 100) tip = 'Draw a circle for Inkstorm'
+  else if (ink.charge === 100) tip = 'Draw a circle for Inkstorm'
   else if (ink.hintTime) tip = ink.hint
-  else if (ink.wave === 0 && ink.enemies.some((e) => e.canSpike)) tip = 'Flick down to slam!'
+  else if (ink.wave === 0 && !ink.transition) {
+    if (ink.enemies.some((e) => e.chain.length === 2)) tip = 'One new move for a Rush!'
+    else if (ink.enemies.some((e) => e.chain.length)) tip = 'Link 3 different attacks'
+    else if (ink.enemies.some((e) => e.open)) tip = 'Green arrow • Counter'
+  }
   help.hidden = !tip
   label(help, tip)
   for (const item of indicators)
