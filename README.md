@@ -11,14 +11,18 @@ Fight directly on the screen with a finger or mouse. Play in portrait or landsca
 | Gesture | Result |
 | --- | --- |
 | Tap an enemy | Fire two homing shots |
-| Swipe across enemies | Slice every enemy in the stroke and deflect incoming fire |
-| Reverse the swipe | Cut back through the group without lifting your finger |
+| Swipe across enemies | Cut through enemy centers and deflect incoming fire |
+| Reverse a horizontal swipe once | Land a lighter return hit before lifting your finger |
 | Flick up | Launch a target |
-| Flick down | Slam an airborne target for splash damage |
+| Flick down | Slam on the purple cue for splash damage |
 | Tap open ground | Dash to safety |
 | Draw a circle or tap the full meter | Cast Inkstorm and regain 18 HP |
 
-When an arrow appears, swipe through it in the indicated direction to interrupt the attack. This also breaks Tengu’s guard. Mix different attacks to earn charge faster.
+**Counter once per warning.** Wait for the ring to turn green and show **NOW**, then swipe through the center in the arrow’s direction. A gold ring marks the final 0.15 seconds. Counter then to fill all three Flow segments. If you swipe too early or miss the direction, the enemy locks its aim. Tap open ground outside the danger zone to dodge.
+
+**Build Flow.** Switch attacks on the same enemy within 1.15 seconds. Hit multiple centers in one stroke, deflect a projectile, counter, or time a slam to reach full power. After launching, wait for **SLAM** or cut the target in midair to bring the cue up sooner. Flow boosts damage and charge, fades during lulls, and resets when you take damage or cast Inkstorm.
+
+Lift between attacks. Repeating the same move deals reduced damage. Rapid inputs, glancing hits, and scribbles only chip away at health and won’t build charge.
 
 ## [Rooftop Rush](https://agent-desky.github.io/overdrive/#classic) · Classic
 

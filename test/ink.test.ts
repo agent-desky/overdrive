@@ -46,11 +46,12 @@ test('swiping through two targets cuts both, and tracing back hits twice', () =>
     expect(b.hp).toBeLessThan(b.total)
   }
 })
-test('launch and slam deals splash damage and lands', () => {
+test('a timed aerial slam deals splash damage and lands', () => {
   const g = arena()
   const [a, b] = g.enemies
   draw(g, [a.pos, { x: a.x, y: a.y - 108 }])
-  tick(g, 0.36)
+  tick(g, 0.55)
+  expect(a.canSpike).toBe(true)
   expect(a.air).toBeGreaterThan(100)
   b.x = a.x + 210
   b.y = a.y
@@ -69,20 +70,119 @@ test('tap a moving target to fire, then tap open ground to evade', () => {
   expect(g.hero.x).toBe(128)
   expect(g.hero.inv).toBeGreaterThan(0)
 })
-test('the boss guard resists the wrong stroke and breaks on a matching stroke', () => {
+function warning(time: number) {
   const g = arena()
   g.wave = 4
   g.spawn()
+  g.phase = 'active'
   const boss = g.enemies[0]
   boss.state = 'tell'
-  boss.timer = 0.7
+  boss.timer = time
   boss.cue = 'launch'
-  draw(g, [boss.pos, { x: boss.x + 100, y: boss.y }])
+  boss.aim = { x: g.hero.x, y: g.hero.y }
+  const up = [boss.pos, { x: boss.x, y: boss.y - 90 }]
+  return { g, boss, up }
+}
+
+test('spamming the matching move early spends the counter and leaves the attack live', () => {
+  const { g, boss, up } = warning(0.7)
+  draw(g, up)
   expect(boss.total - boss.hp).toBe(2)
-  draw(g, [boss.pos, { x: boss.x, y: boss.y - 80 }])
-  expect(g.enemies[0].state).toBe('wait')
-  expect(boss.stun).toBeGreaterThan(0.5)
-  expect(g.slow).toBeGreaterThan(0)
+  expect(boss.tried).toBe(true)
+  tick(g, 0.45)
+  draw(g, up)
+  expect(boss.state).toBe('tell')
+  expect(g.charge).toBe(0)
+  expect(g.slow).toBe(0)
+  tick(g, 0.6)
+  expect(g.hp).toBeLessThan(100)
+})
+test('a failed attempt still gives the player a chance to dash clear', () => {
+  const { g, boss, up } = warning(0.7)
+  draw(g, up)
+  tick(g, 0.23)
+  draw(g, [{ x: 580, y: 1100 }])
+  tick(g, 1)
+  expect(g.hp).toBe(100)
+  expect(boss.stun).toBe(0)
+})
+test('a correct stroke on green breaks guard, a last instant break fills Flow', () => {
+  for (const t of [0.29, 0.12]) {
+    const { g, boss, up } = warning(t)
+    expect(boss.open).toBe(true)
+    draw(g, up)
+    expect(boss.state).toBe('wait')
+    expect(boss.stun).toBeGreaterThan(0.5)
+    expect(g.slow).toBeGreaterThan(0)
+    expect(g.flow).toBe(t < 0.15 ? 3 : 2)
+  }
+})
+test('a wrong direction, glancing swipe or held stroke cannot fish for a second counter', () => {
+  for (const kind of ['wrong', 'edge', 'held']) {
+    const { g, boss, up } = warning(kind === 'held' ? 0.62 : 0.33)
+    if (kind === 'held') {
+      g.start(up[0])
+      tick(g, 0.32)
+      g.release(up[1])
+    }
+    if (kind === 'edge')
+      draw(
+        g,
+        up.map((p) => ({ x: p.x + 108, y: p.y })),
+      )
+    if (kind === 'wrong') draw(g, [boss.pos, { x: boss.x + 100, y: boss.y }])
+    tick(g, 0.21)
+    draw(g, up)
+    expect(boss.state).toBe('tell')
+    expect(g.flow).toBe(0)
+  }
+})
+test('a single scribble never converts reversals into casts or freezes time', () => {
+  const { g, boss } = warning(0.33)
+  const a = { x: boss.x - 160, y: boss.y },
+    b = { x: boss.x + 160, y: boss.y }
+  g.start(a)
+  for (let i = 0; i < 10; i++) {
+    g.drag(i % 2 ? a : b)
+    tick(g, 0.025)
+  }
+  expect(boss.hp).toBe(boss.total)
+  expect(boss.timer).toBeLessThan(0.1)
+  g.release(a)
+  expect(boss.total - boss.hp).toBeLessThanOrEqual(2)
+  expect(g.charge).toBe(0)
+  expect(g.combo).toBe(0)
+})
+test('spacing and changing moves matter more than input volume', () => {
+  const trial = (style: string) => {
+    const g = arena()
+    const e = g.enemies[0]
+    const count = style === 'rapid' ? 9 : 3
+    for (let i = 0; i < count; i++) {
+      const dx = style === 'combo' && i !== 1 ? 0 : 96
+      draw(g, [e.pos, { x: e.x + dx, y: e.pos.y + (dx ? 0 : i === 0 ? -96 : 96) }])
+      tick(g, 0.9 / count)
+    }
+    return { hp: e.hp, charge: g.charge, flow: g.flow }
+  }
+  const clean = trial('combo'),
+    repeat = trial('repeat'),
+    rapid = trial('rapid')
+  expect(clean.hp).toBe(0)
+  expect(clean.flow).toBe(3)
+  expect(repeat.hp).toBeGreaterThan(65)
+  expect(rapid.hp).toBeGreaterThan(65)
+  expect(clean.charge).toBeGreaterThan(rapid.charge * 3)
+  expect(repeat.flow).toBe(0)
+})
+test('Flow fades without follow-ups and a hit resets it', () => {
+  const { g, up } = warning(0.12)
+  draw(g, up)
+  g.enemies.forEach((e) => (e.timer = 10))
+  tick(g, 2.7)
+  expect(g.flow).toBe(2)
+  g.hurt(10)
+  expect(g.flow).toBe(0)
 })
 test('a full meter and circle trigger a screen-wide finisher exactly once', () => {
   const g = arena()
@@ -104,23 +204,27 @@ test('unanswered attacks can end the fight', () => {
   expect<string>(g.phase).toBe('lost')
   expect(g.hp).toBe(0)
 })
-test('gesture-only play can clear all five waves, including a rotation mid-fight', () => {
+test('timed gesture play can clear all five waves, including a rotation mid-fight', () => {
   const g = arena()
-  for (let n = 0; n < 200 && g.phase !== 'won' && g.phase !== 'lost'; n++) {
+  for (let n = 0; n < 240 && g.phase !== 'won' && g.phase !== 'lost'; n++) {
     if (n === 14) g.resize(844 / 390)
-    const e = g.enemies.find((e) => e.state === 'tell') ?? g.enemies[0]
+    const cue = g.enemies.find((e) => e.state === 'tell')
+    if (cue && !cue.open) {
+      tick(g, 0.075)
+      continue
+    }
+    const e = cue ?? g.enemies[0]
     if (g.charge >= 100) draw(g, circle)
     else if (e) {
-      const dir = e.state === 'tell' ? e.cue : e.air ? 'slam' : 'launch'
-      draw(g, [
-        e.pos,
-        {
-          x: e.x + (dir === 'slash' ? 80 : 0),
-          y: e.pos.y + (dir === 'launch' ? -80 : dir === 'slam' ? 80 : 0),
-        },
-      ])
+      const dir = cue ? cue.cue : e.canSpike ? 'slam' : e.air ? 'slash' : 'launch'
+      g.start(e.pos)
+      tick(g, 0.09)
+      g.release({
+        x: e.x + (dir === 'slash' ? 95 : 0),
+        y: e.pos.y + (dir === 'launch' ? -95 : dir === 'slam' ? 95 : 0),
+      })
     }
-    tick(g, 0.64)
+    tick(g, 0.34)
   }
   expect(g.phase).toBe('won')
   expect(g.kills).toBe(18)

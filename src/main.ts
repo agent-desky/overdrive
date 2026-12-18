@@ -113,7 +113,9 @@ function overlay(open: boolean) {
     'Wave ' + (match.wave + 1) + '   /   ' + match.kills + ' KOs   /   ' + match.best + ' hit best combo'
   el('moves').hidden = finished || touch
   el('inkMoves').hidden = finished || !touch
-  el('tip').textContent = touch ? 'Match the arrow on a charging enemy to break its attack.' : classicTip
+  el('tip').textContent = touch
+    ? 'One try per arrow. Swipe on NOW to counter. If you miss, tap open ground to dodge.'
+    : classicTip
   el('tip').hidden = el('restart').hidden = finished
   el('resume').textContent = finished ? 'Fight again' : 'Resume'
 }
@@ -310,19 +312,24 @@ function inkHud() {
   special.classList.toggle('ready', ink.charge === 100)
   special.querySelector('span')!.style.transform = 'scaleX(' + ink.charge / 100 + ')'
   label(special.querySelector('b')!, ink.charge === 100 ? 'CAST' : Math.floor(ink.charge) + '%')
+  const flow = el('flow')
+  flow.classList.toggle('max', ink.flow === 3)
+  for (let i = 0; i < 3; i++) flow.children[i + 1].classList.toggle('lit', i < ink.flow)
   const help = el('inkHelp')
-  help.hidden =
-    ink.phase !== 'ready' &&
-    ink.charge < 100 &&
-    !((ink.wave === 0 || ink.wave === 4) && ink.enemies.some((e) => e.state === 'tell'))
-  label(
-    help,
-    ink.charge === 100
-      ? 'Draw a circle for Inkstorm'
-      : ink.phase === 'ready'
-        ? 'Swipe through enemies to slash'
-        : 'Match the arrow to counter',
-  )
+  const cue = ink.enemies.find((e) => e.state === 'tell')
+  let tip = ''
+  if (ink.phase === 'ready') tip = 'Swipe through enemy centers'
+  else if (cue && (ink.wave === 0 || ink.wave === 4)) {
+    tip = cue.tried
+      ? 'Tap open ground to dodge'
+      : cue.open
+        ? 'Match the arrow now!'
+        : 'Wait for green to counter'
+  } else if (ink.charge === 100) tip = 'Draw a circle for Inkstorm'
+  else if (ink.hintTime) tip = ink.hint
+  else if (ink.wave === 0 && ink.enemies.some((e) => e.canSpike)) tip = 'Flick down to slam!'
+  help.hidden = !tip
+  label(help, tip)
   for (const item of indicators)
     item.classList.toggle('active', !!ink.feedback && ink.lastMove === item.dataset.skill)
 }

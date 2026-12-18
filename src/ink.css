@@ -273,3 +273,39 @@ body {
 #arena {
   -webkit-touch-callout: none;
 }
+#flow {
+  color: #e6deff;
+  display: flex;
+  align-items: center;
+  font-size: 1.94em;
+  letter-spacing: 0.045em;
+  line-height: 1;
+  gap: 0.28em;
+  padding-top: 0.36em;
+}
+#flow i {
+  flex: 1;
+  height: 0.61em;
+  background: #433653;
+  transform: skew(-14deg);
+}
+#flow .lit {
+  background: #52ffb6;
+}
+#flow.max {
+  color: #ffea35;
+}
+#flow.max i {
+  background: currentColor;
+  box-shadow: 0 0 0.45em #ffca1c;
+}
+@media (max-aspect-ratio: 9/10) {
+  #inkHelp {
+    top: 12.5%;
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  #inkCount {
+    top: 3.55em;
+  }
+}

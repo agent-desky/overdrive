@@ -95,7 +95,12 @@ export function drawInk(r: Renderer, g: InkFight, bg: HTMLImageElement) {
       false,
       0.024 * Math.sin(t * 5 + e.i),
     )
-    if (g.marked.has(e)) r.oval(x, y, e.radius, e.radius, paint[gesture(g.path)], 4)
+    if (g.marked.has(e))
+      r.oval(x, y, e.radius, e.radius, g.centered.has(e) ? paint[gesture(g.path)] : '#a7a5bb', 4)
+    if (e.canSpike && e.state !== 'tell') {
+      r.oval(x, y, e.radius + 3, e.radius + 3, '#c286ff', 3)
+      r.text('SLAM', x, y + offset + 28, 28, paint.slam)
+    }
     const bar = Math.max(95, y - offset - 24)
     c.fillStyle = '#080716'
     c.fillRect(x - e.radius * 0.6 - 4, bar - 4, e.radius * 1.2 + 8, 15)
@@ -105,7 +110,16 @@ export function drawInk(r: Renderer, g: InkFight, bg: HTMLImageElement) {
   for (const e of g.enemies) foe(e)
   const frame = player.pose ? player.frame : 0
   r.oval(player.x, player.y + 82, 72, 13, '#050920a1')
-  r.oval(player.x, player.y + 82, 81, 18, '#23ffeb', 3)
+  const full = g.flow === 3
+  r.oval(player.x, player.y + 82, 81, 18, full ? paint.storm : '#23ffeb', 3)
+  if (full) {
+    for (let i = 0; i < 11; i++) {
+      const u = (i * 0.355 + t * 1.6) % 1,
+        x = player.x + Math.sin(i * 12.7 + t * 2) * 85,
+        y = player.y + 82 - u * 155
+      r.tri(x - 2, y, x + 2, y - 17, x + 5, y + 5, paint.storm)
+    }
+  }
   r.drawPose(
     { x: player.x, y: player.y + 81, frame, s: 0.86, face: player.dir, angle: 0 },
     player.inv > 0 ? 0.25 : 0,
@@ -114,26 +128,32 @@ export function drawInk(r: Renderer, g: InkFight, bg: HTMLImageElement) {
   )
   for (const e of g.enemies)
     if (e.state === 'tell') {
-      const a = e.pos,
-        u = 1 - e.timer / e.wind
-      const x = a.x,
-        y = a.y - 8
+      const x = e.pos.x,
+        y = e.pos.y - 8
+      const color = e.tried ? '#ff5a4a' : e.perfect ? paint.storm : e.open ? paint.dash : '#ff3559'
+      const radius = e.open ? 49 : 42
       if (e.breed === 'tengu') {
         r.oval(x, y, 134, 134, '#734ede44')
-        r.oval(x, y, 134, 134, '#e69bff', 5)
-        r.text('GUARD', x, y + 90, 29, '#ffe33a')
+        r.oval(x, y, 134, 134, color, 5)
       }
-      r.oval(x, y, 41, 41, '#070719ef')
-      r.oval(x, y, 38, 38, '#fff', 3)
+      r.oval(x, y, radius + 4, radius + 4, '#080519')
+      r.oval(x, y, radius - 4, radius - 4, e.open ? color : '#100b1b')
+      r.oval(x, y, radius, radius, '#635575', 3)
+      const progress = e.open
+        ? e.timer / e.window
+        : e.tried
+          ? e.timer / e.wind
+          : (e.timer - e.window) / (e.wind - e.window)
       c.beginPath()
-      c.arc(x, y, 43, -Math.PI / 2, Math.PI * (2 * u - 0.5))
-      c.strokeStyle = '#ff2557'
-      c.lineWidth = 8
+      c.arc(x, y, radius, -Math.PI / 2, Math.PI * (2 * progress - 0.5))
+      c.strokeStyle = color
+      c.lineWidth = 7
       c.stroke()
-      c.font = '900 48px Arial'
-      c.fillStyle = paint[e.cue]
+      c.font = '900 51px Arial'
+      c.fillStyle = e.open ? '#070a14' : e.tried ? color : paint[e.cue]
       c.textAlign = 'center'
-      c.fillText(glyph[e.cue], x, y + 15)
+      c.fillText(e.tried ? '!' : glyph[e.cue], x, y + 16)
+      r.text(e.open ? 'NOW' : e.tried ? 'DASH' : 'WAIT', x, y + 77, 28, color)
     }
   for (const b of g.bullets) {
     const color = b.target ? paint.shot : '#ff1952'
