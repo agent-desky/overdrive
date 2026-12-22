@@ -8,7 +8,10 @@ const inline = async (url: string) => {
   return 'data:' + file.type + ';base64,' + Buffer.from(await file.arrayBuffer()).toString('base64')
 }
 const script = page.match(/<script[^>]+src="([^"]+)"[^>]*><\/script>/)!
-const style = page.match(/<link[^>]+href="([^"]+)"[^>]*>/)!
+const style = page.match(/<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/)!
+for (const [, url] of page.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]+href="([^"]+)"/g)) {
+  page = page.replace(url, await inline(url))
+}
 let js = await Bun.file(dir + script[1]).text()
 let css = await Bun.file(dir + style[1]).text()
 for (const path of ['hero.png', 'motion.png', 'foes.png', 'roof.jpg', 'tengu.png', 'neon.jpg']) {
